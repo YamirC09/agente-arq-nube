@@ -1,0 +1,7 @@
+# Framework web para exponer MCP server
+fastapi
+uvicorn
+
+# Manipulación de datos y DB
+pandas
+sqlalchemy
