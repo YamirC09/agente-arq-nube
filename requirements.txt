@@ -5,3 +5,7 @@ uvicorn
 # Manipulación de datos y DB
 pandas
 sqlalchemy
+
+#Graficos y expoertacion
+matplotlib
+requests

@@ -1,3 +1,4 @@
+from src.postprocess.charts import process_json_and_generate_chart
 """
 Conector MCP en FastAPI para exponer consultas SQL sobre la base de datos ventas.db.
 El objetivo es que un agente pueda interactuar con la base sin conectarse directamente,
@@ -78,6 +79,12 @@ def run_sql(query: SQLQuery):
     finally:
         # Cerramos la conexión (muy importante)
         conn.close()
+
+#Endpoint para postprocesar y generar gráficos
+@app.post("/postprocess")
+def postprocess(json_data: dict):
+    result = process_json_and_generate_chart(json_data)
+    return result
 
 # ===========================
 # Punto de entrada
