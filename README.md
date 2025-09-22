@@ -1,10 +1,30 @@
-# 🛒 Agente Inteligente de Ventas con MCP + LangChain
+# 📊 DataBase-Agente-Ventas
 
-Este proyecto implementa un **agente inteligente** que:
-- Recibe preguntas en **lenguaje natural** sobre las ventas.
-- Traduce esas preguntas a **consultas SQL** usando LangChain.
-- Ejecuta las consultas contra una base SQLite expuesta vía un **servidor MCP con FastAPI**.
-- Devuelve los resultados como tabla, **gráfico** o **archivo CSV/Excel**.
+Un proyecto de **agente inteligente** que permite:
+- Convertir preguntas en **lenguaje natural** en consultas **SQL**.  
+- Ejecutar esas consultas contra una base **SQLite** a través de un servidor **MCP con FastAPI**.  
+- Procesar los resultados y generar **gráficos en PNG** automáticamente.  
+
+---
+
+## 👥 Componentes
+
+- **Santiago Vega → `core_agent.py`**  
+  Convierte lenguaje natural → SQL seguro usando **LangChain + Ollama**.
+
+- **Felipe Gomez → `server.py`**  
+  MCP server con **FastAPI** que recibe queries en JSON, los ejecuta en la BD `ventas.db` y devuelve resultados en JSON.
+
+- **Yamir Coronado → `charts.py`**  
+  Procesa resultados JSON → genera **gráficos con Matplotlib** y los guarda como PNG.
+
+- **`app.py` (integración final)**  
+  Orquesta todo:  
+  1. Recibe un prompt en lenguaje natural.  
+  2. Lo transforma en SQL (CoreAgent).  
+  3. Envía la consulta al MCP (server.py).  
+  4. Muestra resultados en consola.  
+  5. Guarda un gráfico en la carpeta `grafico_consultas/`.
 
 ---
 
@@ -12,140 +32,109 @@ Este proyecto implementa un **agente inteligente** que:
 
 ```
 DataBase-Agente-Ventas/
-│── data/
-│   ├── ventas.csv       # Datos de ejemplo 
-│   ├── ventas.db        # Base SQLite con la tabla ventas
+│── app.py                        # Aplicación principal
+│── requirements.txt               # Dependencias del proyecto
 │
-│── mcp_connectors/
+├── data/
+│   └── ventas.db                 # Base de datos SQLite
+│
+├── mcp_connectors/
 │   └── sql_connector/
-│       └── server.py    # FastAPI MCP server (ejecuta queries SQL)
+│       └── server.py             # MCP Server con FastAPI
 │
-│── src/
+├── src/
 │   ├── agent/
-│   │   └── nl2sql_langchain.py   # LangChain: prompt → SQL
-│   ├── utils/
-│   │   └── db_init.py            # Inicializa la base ventas.db desde CSV
+│   │   └── core_agent.py         # Agente de lenguaje natural → SQL
 │   └── postprocess/
-│       └── charts.py             # Gráficos y exportación
+│       └── charts.py             # Postprocesamiento y gráficos
 │
-│── requirements.txt
-│── README.md
+└── grafico_consultas/            # Carpeta donde se guardan los gráficos generados
 ```
 
 ---
 
 ## ⚙️ Instalación
 
-1. **Clonar el repositorio**  
-   ```bash
-   git clone https://github.com/JuanF-Gomez/DataBase-Agente-Ventas.git
-   cd DataBase-Agente-Ventas
+1. Clonar el repositorio:
+```bash
+git clone https://github.com/JuanF-Gomez/DataBase-Agente-Ventas.git
+cd DataBase-Agente-Ventas
+```
+
+2. Crear y activar entorno virtual:
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+3. Instalar dependencias:
+```bash
+pip install -r requirements.txt
+```
+
+---
+
+## 🚀 Ejecución
+
+### 1. Iniciar MCP Server
+En una terminal:
+```bash
+python mcp_connectors/sql_connector/server.py
+```
+Esto levanta el servidor en:
+```
+http://localhost:3000
+```
+
+### 2. Ejecutar la app principal
+En otra terminal:
+```bash
+python app.py
+```
+
+### 3. Flujo esperado
+1. La app pedirá una **pregunta en lenguaje natural**:  
+   ```
+   💬 Escribe tu pregunta en lenguaje natural: muestrame las ventas por sede
    ```
 
-2. **Crear entorno virtual**  
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate     # Linux/Mac
-   .venv\Scripts\activate        # Windows
+2. El agente la convierte a SQL y la envía al MCP.  
+
+3. Se muestran los resultados en consola:  
+   ```json
+   {"results": [{"sede": "Bogotá", "total": 5000}, {"sede": "Medellín", "total": 3200}]}
    ```
 
-3. **Instalar dependencias**  
-   ```bash
-   pip install -r requirements.txt
+4. Se genera un gráfico automáticamente en:  
+   ```
+   grafico_consultas/grafico_<timestamp>.png
    ```
 
 ---
 
-## 🗄️ Inicializar la base de datos
+## 🧩 Tecnologías usadas
 
-El script `db_init.py` crea `ventas.db` si no existe y carga datos desde `ventas.csv`.
+- **Python 3.13+**
+- **LangChain** (`langchain`, `langchain-community`, `langchain-ollama`)
+- **Ollama** (`mistral` como modelo local)
+- **FastAPI** + **Uvicorn**
+- **SQLite3**
+- **Pandas / Matplotlib / Plotly**
+- **Requests**
 
+---
+
+## 📌 Notas importantes
+
+- El **modelo Ollama** debe estar corriendo antes de usar el agente:
 ```bash
-python src/utils/db_init.py
+ollama serve
+ollama pull mistral
 ```
 
-Puedes explorar la base en **VSCode** instalando la extensión **SQLite Viewer**.
+- Si prefieres usar **OpenAI** en lugar de Ollama, cambia la importación en `core_agent.py`.
+
+- Cada vez que ejecutes `app.py`, se generará un gráfico **nuevo** en `grafico_consultas/`.
 
 ---
 
-## 🌐 Levantar el servidor MCP
-
-Ejecuta el servidor FastAPI (Persona B):
-
-```bash
-uvicorn mcp_connectors.sql_connector.server:app --reload --port 3000
-```
-
-Abre en el navegador:  
-👉 [http://localhost:3000/docs](http://localhost:3000/docs) para probar la API.
-
-Ejemplo con `curl`:
-
-```bash
-curl -X POST http://localhost:3000/sql_query -H "Content-Type: application/json" -d '{"query": "SELECT * FROM ventas LIMIT 5;"}'
-```
-
----
-
-## 🤖 Usar el agente con LangChain
-
-Ejemplo (Persona A): convertir pregunta → SQL → ejecutar.
-
-```bash
-python src/agent/nl2sql_langchain.py
-```
-
-Salida esperada:
-```text
-Pregunta: ¿Cuáles son los productos más vendidos en Medellín?
-
-SQL generado:
-SELECT producto, SUM(cantidad) AS total_vendido
-FROM ventas
-WHERE sede='Medellín'
-GROUP BY producto
-ORDER BY total_vendido DESC
-LIMIT 5;
-
-Resultados:
-[{"producto": "Laptop", "total_vendido": 12}, {"producto": "Celular", "total_vendido": 9}, ...]
-```
-
----
-
-## 📊 Post-procesamiento 
-
-- Mostrar resultados en **tablas**.  
-- Generar **gráficos con matplotlib**.  
-- Exportar a **CSV/Excel**.  
-
-Ejemplo (pendiente en `charts.py`):
-```bash
-python src/postprocess/charts.py
-```
-
----
-
-## 🚀 Tecnologías usadas
-
-- **FastAPI + Uvicorn** → servidor MCP 
-- **SQLite3 + Pandas** → base de datos y carga de CSV  
-- **LangChain** → traducción prompt → SQL  
-- **Matplotlib + OpenPyXL** → gráficos y exportación 
-
----
-
-## 👥 Roles en el proyecto
-
-- **Santiago Vega (Agente)**: Traduce preguntas → SQL (LangChain/Vanna).  
-- **Felipe Gomez (DB + Conector)**: Prepara BD y servidor MCP.  
-- **Yamir Coronado (Post-procesador)**: Muestra resultados, gráficos, archivos.  
-
----
-
-## ✅ Estado actual
-
-- [x] Base `ventas.db` creada con datos de ejemplo.  
-- [x] Servidor MCP disponible en `/sql_query`.  
-- [x] LangChain puede generar queries SQL.  
-- [x] Gráficos y exportación en desarrollo  
