@@ -2,9 +2,9 @@
 
 Este proyecto implementa un **agente inteligente** que:
 - Recibe preguntas en **lenguaje natural** sobre las ventas.
-- Traduce esas preguntas a **consultas SQL** usando LangChain (Persona A).
-- Ejecuta las consultas contra una base SQLite expuesta vía un **servidor MCP con FastAPI** (Persona B).
-- Devuelve los resultados como tabla, **gráfico** o **archivo CSV/Excel** (Persona C).
+- Traduce esas preguntas a **consultas SQL** usando LangChain.
+- Ejecuta las consultas contra una base SQLite expuesta vía un **servidor MCP con FastAPI**.
+- Devuelve los resultados como tabla, **gráfico** o **archivo CSV/Excel**.
 
 ---
 
@@ -38,7 +38,7 @@ DataBase-Agente-Ventas/
 
 1. **Clonar el repositorio**  
    ```bash
-   git clone https://github.com/tu-usuario/DataBase-Agente-Ventas.git
+   git clone https://github.com/JuanF-Gomez/DataBase-Agente-Ventas.git
    cd DataBase-Agente-Ventas
    ```
 
@@ -137,9 +137,9 @@ python src/postprocess/charts.py
 
 ## 👥 Roles en el proyecto
 
-- **Persona A (Agente)**: Traduce preguntas → SQL (LangChain/Vanna).  
-- **Persona B (DB + Conector)**: Prepara BD y servidor MCP.  
-- **Persona C (Post-procesador)**: Muestra resultados, gráficos, archivos.  
+- **Santiago Vega (Agente)**: Traduce preguntas → SQL (LangChain/Vanna).  
+- **Felipe Gomez (DB + Conector)**: Prepara BD y servidor MCP.  
+- **Yamir Coronado (Post-procesador)**: Muestra resultados, gráficos, archivos.  
 
 ---
 
@@ -148,4 +148,4 @@ python src/postprocess/charts.py
 - [x] Base `ventas.db` creada con datos de ejemplo.  
 - [x] Servidor MCP disponible en `/sql_query`.  
 - [x] LangChain puede generar queries SQL.  
-- [ ] Gráficos y exportación en desarrollo  
+- [x] Gráficos y exportación en desarrollo  
