@@ -1,0 +1,10 @@
+langchain
+langchain-community 
+openai
+python-dotenv
+pandas
+matplotlib
+plotly
+openpyxl
+fastapi
+uvicorn
