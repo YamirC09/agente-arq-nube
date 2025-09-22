@@ -1,4 +1,3 @@
-from src.postprocess.charts import process_json_and_generate_chart
 """
 Conector MCP en FastAPI para exponer consultas SQL sobre la base de datos ventas.db.
 El objetivo es que un agente pueda interactuar con la base sin conectarse directamente,
@@ -6,10 +5,24 @@ sino a través de este "puente".
 """
 
 # ===========================
+# Fix para imports (IMPORTANTE)
+# ===========================
+# Cuando se ejecuta este archivo directamente, Python no sabe que forma parte
+# del paquete. Con esto añadimos la carpeta raíz del proyecto al sys.path
+# para que podamos importar de "src".
+import sys
+import os
+
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../"))
+sys.path.append(ROOT_DIR)
+
+# Ahora ya funciona este import
+from src.postprocess.charts import process_json_and_generate_chart
+
+# ===========================
 # Importamos librerías necesarias
 # ===========================
 import sqlite3       # Librería estándar de Python para SQLite
-import os            # Para manejar rutas de archivos
 from fastapi import FastAPI     # Framework web para crear el servidor
 from pydantic import BaseModel  # Para validar los datos de entrada (query SQL)
 import uvicorn       # Para correr el servidor FastAPI
@@ -39,59 +52,51 @@ class SQLQuery(BaseModel):
 # ===========================
 # Endpoint principal MCP
 # ===========================
-# Definimos un endpoint POST en /sql_query
-# Este será el "tool MCP" al que el agente va a llamar.
-
 @app.post("/sql_query")
 def run_sql(query: SQLQuery):
     """
     Ejecuta la consulta SQL que viene en el JSON y devuelve los resultados.
     """
-    
-    # 1. Verificamos que el archivo de la base de datos exista
     if not os.path.exists(DB_PATH):
         return {"error": f"No se encontró la base de datos en {DB_PATH}"}
 
     try:
-        # 2. Abrimos conexión a la base de datos
+        # 1. Conexión a la base de datos
         conn = sqlite3.connect(DB_PATH)
-
-        # 3. Configuramos row_factory para que los resultados se devuelvan como diccionarios
-        conn.row_factory = sqlite3.Row
+        conn.row_factory = sqlite3.Row  # Para devolver resultados como diccionario
         cursor = conn.cursor()
 
-        # 4. Ejecutamos el query enviado en el JSON
+        # 2. Ejecutamos el query enviado en el JSON
         cursor.execute(query.query)
 
-        # 5. Obtenemos todas las filas del resultado
+        # 3. Obtenemos todas las filas del resultado
         rows = cursor.fetchall()
-
-        # 6. Convertimos cada fila a diccionario (columna: valor)
         results = [dict(row) for row in rows]
 
-        # 7. Retornamos el resultado como JSON
         return {"results": results}
 
     except Exception as e:
-        # Si hubo un error en la ejecución del query, lo devolvemos
+        # Si hubo error en ejecución
         return {"error": str(e)}
 
     finally:
-        # Cerramos la conexión (muy importante)
+        # Muy importante: cerrar la conexión
         conn.close()
 
-#Endpoint para postprocesar y generar gráficos
+# ===========================
+# Endpoint para postprocesar y generar gráficos
+# ===========================
 @app.post("/postprocess")
 def postprocess(json_data: dict):
+    """
+    Recibe un JSON con los resultados y genera un gráfico en PNG.
+    """
     result = process_json_and_generate_chart(json_data)
     return result
 
 # ===========================
 # Punto de entrada
 # ===========================
-# Esta parte se ejecuta solo si corres el archivo directamente:
-#   python mcp_connectors/sql_connector/server.py
-
 if __name__ == "__main__":
-    # Levantamos el servidor en el puerto 3000 (puerto típico para MCP)
-    uvicorn.run("server:app", host="0.0.0.0", port=3000, reload=True)
+    # Levantamos el servidor en el puerto 3000
+    uvicorn.run("mcp_connectors.sql_connector.server:app", host="0.0.0.0", port=3000, reload=True)
