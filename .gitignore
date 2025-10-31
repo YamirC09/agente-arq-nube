@@ -2,7 +2,7 @@
 .venv/
 venv/
 ENV/
-
+grafico_consultas/
 # Archivos compilados de Python
 __pycache__/
 *.pyc
