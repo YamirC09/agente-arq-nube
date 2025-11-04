@@ -25,3 +25,4 @@ langchain-ollama
 
 # Cliente HTTP para llamadas al MCP
 requests
+streamlit

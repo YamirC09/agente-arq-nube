@@ -1,110 +1,108 @@
 # app.py
-"""
-Aplicación principal que unifica el flujo de:
-- Persona A (core_agent.py) → Genera el SQL desde lenguaje natural con Ollama
-- Persona B (server.py - MCP) → Ejecuta la consulta sobre la base de datos
-- Persona C (charts.py) → Postprocesa el JSON y genera gráficos
-
-Flujo:
-1. Usuario escribe una pregunta en lenguaje natural
-2. Se traduce a SQL (CoreAgent)
-3. El SQL se envía al MCP (FastAPI) → devuelve JSON con resultados
-4. Se transforma a DataFrame
-5. Se genera un gráfico:
-   - Si hay >= 2 columnas: gráfico normal x vs y
-   - Si hay 1 sola columna: conteo de frecuencias
-6. Se guarda la imagen PNG en grafico_consultas/
-"""
-
-import requests
+import streamlit as st
 import pandas as pd
-import matplotlib.pyplot as plt
-import os
-from src.agent.core_agent import CoreAgent
+import plotly.express as px
+from src.agent.core_agent import CoreAgent  # ajusta si moviste a core/
+from unidecode import unidecode
 
+# --- CONFIGURACIÓN DE PÁGINA ---
+st.set_page_config(
+    page_title="Asistente de Ventas",
+    page_icon="📊",
+    layout="wide"
+)
 
-# ============================
-# Función para graficar flexible
-# ============================
-def generar_grafico(df: pd.DataFrame, question: str) -> str:
-    """
-    Genera un gráfico según las columnas disponibles en el DataFrame.
-    - Si hay >= 2 columnas → usa la primera como eje X y la segunda como eje Y.
-    - Si hay 1 columna → cuenta las frecuencias y grafica.
-    """
-    if df.empty:
-        return "❌ No hay datos para graficar."
+st.title("🧠 Asistente de Ventas Inteligente")
+st.write("Consulta tu base de datos de ventas en lenguaje natural y visualiza los resultados.")
 
-    plt.figure(figsize=(8, 5))  # tamaño del gráfico
+# --- INSTANCIA DEL AGENTE ---
+agent = CoreAgent(db_path="data/ventas.db")
 
-    if df.shape[1] >= 2:
-        # Caso normal: categoría vs valor numérico
-        x_col = df.columns[0]
-        y_col = df.columns[1]
-        plt.bar(df[x_col], df[y_col])
-        plt.xlabel(x_col.capitalize())
-        plt.ylabel(y_col.capitalize())
-        plt.title(f"{question} (x={x_col}, y={y_col})")
+# --- INPUT DE CONSULTA ---
+consulta = st.text_area(
+    "🔍 Escribe tu consulta:",
+    placeholder="Ejemplo: Muéstrame las ventas totales por mes en 2024",
+    height=100
+)
 
+# --- OPCIONES DE VISUALIZACIÓN ---
+tipos_grafico = ["Automático", "Barras", "Líneas", "Torta", "Area"]
+tipo_grafico = st.selectbox("📈 Tipo de grafico:", tipos_grafico)
+
+# --- BOTÓN EJECUTAR ---
+if st.button("🚀 Ejecutar consulta"):
+    if not consulta.strip():
+        st.warning("Por favor, escribe una consulta antes de continuar.")
     else:
-        # Caso especial: solo 1 columna → graficamos frecuencia de valores
-        x_col = df.columns[0]
-        freq = df[x_col].value_counts()
-        plt.bar(freq.index, freq.values)
-        plt.xlabel(x_col.capitalize())
-        plt.ylabel("Frecuencia")
-        plt.title(f"{question} (conteo de {x_col})")
+        with st.spinner("Procesando tu consulta..."):
+            try:
+                # 1️⃣ Generar SQL y ejecutar
+                sql = agent.nl_to_sql(consulta)
+                sql = sql.lower()
+                sql = unidecode(sql)  # Eliminar acentos para consistencia
+                st.code(sql, language="sql")
 
-    plt.xticks(rotation=45, ha="right")
-    plt.tight_layout()
+                df = agent.execute_sql(sql)
 
-    # Guardar imagen con nombre único
-    os.makedirs("grafico_consultas", exist_ok=True)
-    filename = f"grafico_consultas/grafico_{abs(hash(question))}.png"
-    plt.savefig(filename)
-    plt.close()
+                # 2️⃣ Mostrar resultados tabulares
+                if df.empty:
+                    st.info("No se encontraron resultados.")
+                else:
+                    st.subheader("📋 Resultados")
+                    st.dataframe(df)
 
-    return f"✅ Gráfico guardado en: {filename}"
+                    
+                    # 3️⃣ Mostrar gráfico según tipo
+                    if tipo_grafico != "Automático":
+                        fig = None
 
+                        # Detectar columnas relevantes automáticamente
+                        numeric_cols = df.select_dtypes(include="number").columns.tolist()
+                        text_cols = df.select_dtypes(exclude="number").columns.tolist()
 
-# ============================
-# Función principal
-# ============================
-def main():
-    # 1. Preguntar en lenguaje natural
-    pregunta = input("💬 Escribe tu pregunta en lenguaje natural: ")
+                        # Elegir ejes automáticamente (prioriza nombres significativos)
+                        y_col = None
+                        x_col = None
 
-    # 2. Inicializar CoreAgent (usa Ollama)
-    agent = CoreAgent(db_path="data/ventas.db")
+                        if "precio" in df.columns:
+                            y_col = "precio"
+                        elif "cantidad" in df.columns:
+                            y_col = "cantidad"
+                        elif numeric_cols:
+                            y_col = numeric_cols[0]
 
-    # 3. Generar SQL desde la pregunta
-    sql_query = agent.nl_to_sql(pregunta)
-    print("\n✅ SQL generado:")
-    print(sql_query)
+                        # Eje X
+                        for c in ["producto", "sede", "vendedor", "fecha"]:
+                            if c in df.columns:
+                                x_col = c
+                                break
+                        if x_col is None and text_cols:
+                            x_col = text_cols[0]
+                        if x_col is None and len(df.columns) > 1:
+                            x_col = df.columns[0]
 
-    # 4. Enviar al MCP (servidor FastAPI en localhost:3000)
-    response = requests.post(
-        "http://localhost:3000/sql_query",
-        json={"query": sql_query}
-    )
-    data = response.json()
+                        # Si hay valores repetidos en X, agrupar por promedio o suma
+                        if x_col and y_col and df[x_col].duplicated().any():
+                            df = df.groupby(x_col, as_index=False)[y_col].sum()
 
-    # 5. Mostrar resultados JSON crudos
-    print("\n📊 Resultados JSON recibidos del MCP:")
-    print(data)
+                        # Generar gráfico
+                        if tipo_grafico == "Barras":
+                            fig = px.bar(df, x=x_col, y=y_col, title=f"{tipo_grafico}: {x_col} vs {y_col}")
+                        elif tipo_grafico == "Líneas":
+                            fig = px.line(df, x=x_col, y=y_col, title=f"{tipo_grafico}: {x_col} vs {y_col}")
+                        elif tipo_grafico == "Torta" and x_col and y_col:
+                            fig = px.pie(df, names=x_col, values=y_col, title=f"{tipo_grafico}: {x_col}")
+                        elif tipo_grafico == "Area":
+                            fig = px.area(df, x=x_col, y=y_col, title=f"{tipo_grafico}: {x_col} vs {y_col}")
 
-    # 6. Convertir a DataFrame
-    df = pd.DataFrame(data.get("results", []))
-    print("\n📋 Vista previa DataFrame:")
-    print(df.head())
+                        # Mostrar resultado
+                        if fig:
+                            st.subheader("📊 Visualizacion")
+                            st.plotly_chart(fig, use_container_width=True)
+                        else:
+                            st.warning("No se pudo generar el gráfico para estos datos.")
+                    else:
+                        st.info("Puedes seleccionar un tipo de gráfico para visualizar los datos.")
 
-    # 7. Generar gráfico
-    resultado = generar_grafico(df, pregunta)
-    print("\n" + resultado)
-
-
-# ============================
-# Punto de entrada
-# ============================
-if __name__ == "__main__":
-    main()
+            except Exception as e:
+                st.error(f"❌ Error: {e}")

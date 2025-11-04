@@ -76,39 +76,40 @@ pip install -r requirements.txt
 
 ## 🚀 Ejecución
 
-### 1. Iniciar MCP Server
-En una terminal:
+## 📌 Notas importantes
+
+- El **modelo Ollama** debe estar corriendo antes de usar el agente:
 ```bash
-python mcp_connectors/sql_connector/server.py
-```
-Esto levanta el servidor en:
-```
-http://localhost:3000
+ollama serve
+ollama pull mistral
 ```
 
-### 2. Ejecutar la app principal
-En otra terminal:
+- Si prefieres usar **OpenAI** en lugar de Ollama, cambia la importación en `core_agent.py`.
+
+En terminal:
 ```bash
-python app.py
+streamlit run app.py
 ```
 
 ### 3. Flujo esperado
 1. La app pedirá una **pregunta en lenguaje natural**:  
    ```
-   💬 Escribe tu pregunta en lenguaje natural: muestrame las ventas por sede
-   ```
+   💬 Escribe tu consulta en lenguaje natural: Top 5 productos mas vendidos en medellin
 
 2. El agente la convierte a SQL y la envía al MCP.  
 
-3. Se muestran los resultados en consola:  
-   ```json
-   {"results": [{"sede": "Bogotá", "total": 5000}, {"sede": "Medellín", "total": 3200}]}
+3. Se muestra el SQL generado:  
+   ```sql
+   SELECT producto, SUM(cantidad) as total_ventas
+   FROM ventas
+   WHERE sede = 'medellin'
+   GROUP BY producto
+   ORDER BY total_ventas DESC
+   LIMIT 5;
    ```
 
-4. Se genera un gráfico automáticamente en:  
-   ```
-   grafico_consultas/grafico_<timestamp>.png
-   ```
+4. Se genera el gráfico seleccionado automáticamente.
+   
 
 ---
 
@@ -121,20 +122,7 @@ python app.py
 - **SQLite3**
 - **Pandas / Matplotlib / Plotly**
 - **Requests**
+- **Sreamlit**
 
----
 
-## 📌 Notas importantes
-
-- El **modelo Ollama** debe estar corriendo antes de usar el agente:
-```bash
-ollama serve
-ollama pull mistral
-```
-
-- Si prefieres usar **OpenAI** en lugar de Ollama, cambia la importación en `core_agent.py`.
-
-- Cada vez que ejecutes `app.py`, se generará un gráfico **nuevo** en `grafico_consultas/`.
-
----
 
