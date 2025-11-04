@@ -109,9 +109,15 @@ class CoreAgent:
         cols = self.sql_connector.get_table_columns("ventas")
         schema = ", ".join(cols)
         prompt_text = self.prompt.format(question=question, schema=schema)
-        raw = self.llm(prompt_text)
+
+        # ✔️ Generar texto usando Ollama correctamente
+        response = self.llm.generate([prompt_text])
+        raw = response.generations[0][0].text
+
         sql_query = self._sanitize_sql(raw)
         return sql_query
+
+
 
     # ----- Ejecutar SQL -----
     def execute_sql(self, sql: str) -> pd.DataFrame:
