@@ -25,4 +25,9 @@ langchain-ollama
 
 # Cliente HTTP para llamadas al MCP
 requests
+
+# Interfaz de usuario web
 streamlit
+
+# Librería para manejo de caracteres Unicode
+unidecode

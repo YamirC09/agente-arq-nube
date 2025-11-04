@@ -123,6 +123,7 @@ streamlit run app.py
 - **Pandas / Matplotlib / Plotly**
 - **Requests**
 - **Sreamlit**
+- **Unidecode**
 
 
 
