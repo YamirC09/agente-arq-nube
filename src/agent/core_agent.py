@@ -57,24 +57,38 @@ class CoreAgent:
         # LLM Ollama
         self.llm = Ollama(model="mistral", temperature=0)
 
-        # Prompt SQL
         self.prompt = PromptTemplate(
-            input_variables=["question", "schema"],
-            template=(
-                "Eres un asistente SQL. "
-                "Responde ÚNICAMENTE con UNA consulta SQL válida para la tabla 'ventas'. "
-                "No agregues texto adicional ni explicaciones.\n\n"
-                "👉 Instrucciones estrictas:\n"
-                "- Solo genera una consulta SQL completa y válida.\n"
-                "- La consulta debe comenzar con SELECT.\n"
-                "- Usa exclusivamente nombres de columnas que existen en el esquema.\n"
-                "- No uses DELETE, UPDATE, INSERT, DROP, ALTER ni CREATE.\n"
-                "- No incluyas comentarios, explicaciones ni texto adicional.\n\n"
-                "Esquema de la tabla ventas: {schema}\n\n"
-                "Pregunta: {question}\n\n"
-                "SQL:"
-            )
+        input_variables=["question", "schema"],
+        template=(
+            "Eres un asistente SQL experto en SQLite. "
+            "Responde ÚNICAMENTE con UNA consulta SQL válida para la tabla 'ventas'. "
+            "No agregues texto adicional ni explicaciones.\n\n"
+            "👉 Instrucciones estrictas:\n"
+            "- Solo genera una consulta SQL completa y válida.\n"
+            "- La consulta debe comenzar con SELECT.\n"
+            "- Usa exclusivamente nombres de columnas que existen en el esquema.\n"
+            "- No uses DELETE, UPDATE, INSERT, DROP, ALTER ni CREATE.\n"
+            "- No incluyas comentarios, explicaciones ni texto adicional.\n"
+            "- IMPORTANTE: Usa SOLO sintaxis de SQLite.\n\n"
+            "📅 Funciones de fecha en SQLite (OBLIGATORIO):\n"
+            "- Para extraer año: strftime('%Y', fecha)\n"
+            "- Para extraer mes: strftime('%m', fecha)\n"
+            "- Para agrupar por año: GROUP BY strftime('%Y', fecha)\n"
+            "- Para agrupar por mes: GROUP BY strftime('%m', fecha)\n"
+            "- NUNCA uses: YEAR(), MONTH(), DAY(), EXTRACT()\n\n"
+            "⚠️ IMPORTANTE - Cuando pregunten por 'ventas':\n"
+            "- 'Ventas totales' o 'ingresos' = SUM(cantidad * precio)\n"
+            "- 'Cantidad vendida' o 'unidades' = SUM(cantidad)\n"
+            "- 'Número de transacciones' = COUNT(*)\n"
+            "- Por defecto, 'ventas' se refiere a ingresos: SUM(cantidad * precio)\n"
+            "- NUNCA uses COUNT(*) para calcular ventas, usa SUM()\n\n"
+            "💡 Ejemplo correcto:\n"
+            "- Mes con más ventas: SELECT strftime('%m', fecha) as mes, SUM(cantidad*precio) as total_ventas FROM ventas GROUP BY strftime('%m', fecha) ORDER BY total_ventas DESC LIMIT 1\n\n"
+            "Esquema de la tabla ventas: {schema}\n\n"
+            "Pregunta: {question}\n\n"
+            "SQL:"
         )
+    )
 
         self.sql_connector = SQLConnector(db_path)
 
